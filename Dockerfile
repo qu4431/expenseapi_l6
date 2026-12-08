@@ -1,5 +1,4 @@
-FROM gradle:8.12-jdk21-alpine AS build
-RUN apk add --no-cache gcompat
+FROM gradle:8.12-jdk21 AS build
 WORKDIR /app
 COPY settings.gradle build.gradle ./
 COPY proto ./proto

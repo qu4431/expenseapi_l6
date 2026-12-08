@@ -3,77 +3,122 @@ services:
     image: postgres:16-alpine
     container_name: user_postgres
     environment:
-      POSTGRES_DB: user_db
+      POSTGRES_DB: userdb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
       - "5433:5432"
     volumes:
       - user_db_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d user_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
 
   expense-db:
     image: postgres:16-alpine
     container_name: expense_postgres
     environment:
-      POSTGRES_DB: expense_db
+      POSTGRES_DB: expensedb
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "5434:5432"
     volumes:
       - expense_db_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d expense_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
 
   user-service:
     build:
       context: .
       args:
         MODULE: user-service
-    container_name: user_service
-    environment:
-      DB_HOST: user-db
-      DB_PORT: 5432
-      DB_NAME: user_db
-      DB_USER: postgres
-      DB_PASSWORD: postgres
-      JWT_SECRET_KEY: expense-api-super-secret-jwt-key-minimum-32-characters-long
+    container_name: user-service
     ports:
-      - "8081:8081"
+      - "8080:8080"
       - "50051:50051"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://user-db:5432/userdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      OTEL_SERVICE_NAME: user-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
     depends_on:
-      user-db:
-        condition: service_healthy
+      - user-db
+      - otel-collector
 
   expense-service:
     build:
       context: .
       args:
         MODULE: expense-service
-    container_name: expense_service
-    environment:
-      DB_HOST: expense-db
-      DB_PORT: 5432
-      DB_NAME: expense_db
-      DB_USER: postgres
-      DB_PASSWORD: postgres
-      USER_GRPC_HOST: user-service
-      USER_GRPC_PORT: 50051
+    container_name: expense-service
     ports:
-      - "8080:8080"
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://expense-db:5432/expensedb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      USER_SERVICE_GRPC_HOST: user-service
+      USER_SERVICE_GRPC_PORT: 50051
+      OTEL_SERVICE_NAME: expense-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
     depends_on:
-      expense-db:
-        condition: service_healthy
-      user-service:
-        condition: service_started
+      - expense-db
+      - user-service
+      - otel-collector
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: otel-collector
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./monitoring/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+    depends_on:
+      - jaeger
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: jaeger
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    depends_on:
+      - otel-collector
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards/json_dashboards
+    depends_on:
+      - prometheus
+      - jaeger
 
 volumes:
   user_db_data:

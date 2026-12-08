@@ -11,3 +11,14 @@ subprojects {
         mavenCentral()
     }
 }
+
+configure([project(':user-service'), project(':expense-service')]) {
+    pluginManager.withPlugin('java') {
+        dependencies {
+            implementation platform('io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom:2.10.0')
+            implementation 'io.opentelemetry.instrumentation:opentelemetry-spring-boot-starter'
+            implementation 'io.opentelemetry.instrumentation:opentelemetry-grpc-1.6:2.10.0-alpha'
+            implementation 'net.logstash.logback:logstash-logback-encoder:8.0'
+        }
+    }
+}
