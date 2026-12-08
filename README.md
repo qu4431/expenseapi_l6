@@ -15,6 +15,18 @@
 
 ---
 
+### Спостережуваність (Observability Stack)
+
+Система інструментована за стандартом **CNCF OpenTelemetry** та включає повний стек моніторингу:
+
+- **OpenTelemetry Collector** (`4317` gRPC / `4318` HTTP) — прийом, агрегація та маршрутизація трейсів і метрик;
+- **Jaeger UI** (`http://localhost:16686`) — розподілене трасування запитів між `expense-service` та `user-service` із передачею **W3C Trace Context** через HTTP та gRPC Metadata;
+- **Prometheus** (`http://localhost:9090`) — збір системних та бізнес-метрик (`expenses_created_total`, `users_registered_total`, `expense_creation_duration_milliseconds`);
+- **Grafana** (`http://localhost:3000`, логін/пароль: `admin` / `admin`) — візуалізація метрик із автоматичним розгортанням джерел даних та дашборду (`monitoring/grafana/dashboards/expense_dashboard.json`) через **Grafana Provisioning**;
+- **Кореляційне JSON-логування** — обидва сервіси виводять логи у структурованому форматі JSON (`LogstashEncoder`) з автоматичною прив'язкою `trace_id` та `span_id` із контексту OpenTelemetry.
+
+___
+
 ### Вимоги до запуску
 
 Для збірки та запуску застосунку на локальній машині необхідні:
