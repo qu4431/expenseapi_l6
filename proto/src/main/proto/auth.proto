@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package auth;
+
+option java_multiple_files = true;
+option java_package = "org.example.grpc.auth";
+option java_outer_classname = "AuthProto";
+
+service AuthService {
+  rpc ValidateToken (ValidateTokenRequest) returns (ValidateTokenResponse);
+  rpc ValidateUser (UserRequest) returns (UserResponse);
+}
+
+message ValidateTokenRequest {
+  string token = 1;
+}
+
+message ValidateTokenResponse {
+  bool is_valid = 1;
+  int64 user_id = 2;
+  string username = 3;
+  repeated string roles = 4;
+  int64 default_currency_id = 5;
+}
+
+message UserRequest {
+  int64 user_id = 1;
+}
+
+message UserResponse {
+  bool exists = 1;
+  int64 user_id = 2;
+  string username = 3;
+  string role = 4;
+  int64 default_currency_id = 5;
+}

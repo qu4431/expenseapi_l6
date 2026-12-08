@@ -1,0 +1,15 @@
+info:
+  name: ValidateToken
+  type: grpc
+  seq: 1
+
+grpc:
+  url: "{{grpcUrl}}"
+  method: /auth.AuthService/ValidateToken
+  body:
+    type: json
+    data: |-
+      {
+        "token": "{{token}}"
+      }
+  protoPath: ../proto/src/main/proto/auth.proto

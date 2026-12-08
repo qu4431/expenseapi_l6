@@ -1,5 +1,10 @@
 name: Local
 variables:
-  - name: baseUrl
+  - name: userBaseUrl
+    value: http://localhost:8081
+  - name: expenseBaseUrl
     value: http://localhost:8080
-    description: ""
+  - name: grpcUrl
+    value: localhost:50051
+  - name: token
+    value: ""

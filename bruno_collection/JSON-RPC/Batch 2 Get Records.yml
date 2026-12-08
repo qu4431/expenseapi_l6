@@ -1,0 +1,38 @@
+info:
+  name: Batch 2 Get Records
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{expenseBaseUrl}}/rpc"
+  body:
+    type: json
+    data: |-
+      [
+        {
+          "jsonrpc": "2.0",
+          "method": "get_records",
+          "params": {
+            "user_id": 1
+          },
+          "id": 1
+        },
+        {
+          "jsonrpc": "2.0",
+          "method": "get_records",
+          "params": {
+            "category_id": 1
+          },
+          "id": 2
+        }
+      ]
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

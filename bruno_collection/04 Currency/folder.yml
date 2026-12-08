@@ -1,7 +1,0 @@
-info:
-  name: 04 Currency
-  type: folder
-  seq: 4
-
-request:
-  auth: inherit

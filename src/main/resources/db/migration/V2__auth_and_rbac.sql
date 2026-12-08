@@ -1,7 +1,0 @@
-ALTER TABLE users
-    ADD COLUMN username VARCHAR(100) UNIQUE,
-    ADD COLUMN password_hash VARCHAR(255),
-    ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user';
-
-ALTER TABLE categories
-    ADD COLUMN user_id BIGINT REFERENCES users(id) ON DELETE CASCADE;

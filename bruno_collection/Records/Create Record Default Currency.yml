@@ -1,0 +1,24 @@
+info:
+  name: Create Record Default Currency
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{expenseBaseUrl}}/record"
+  body:
+    type: json
+    data: |-
+      {
+        "category_id": 1,
+        "amount": 150.50
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

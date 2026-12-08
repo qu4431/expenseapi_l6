@@ -1,7 +1,0 @@
-info:
-  name: 03 Record
-  type: folder
-  seq: 3
-
-request:
-  auth: inherit

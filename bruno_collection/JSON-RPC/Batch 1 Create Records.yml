@@ -1,0 +1,43 @@
+info:
+  name: Batch 1 Create Records
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{expenseBaseUrl}}/rpc"
+  body:
+    type: json
+    data: |-
+      [
+        {
+          "jsonrpc": "2.0",
+          "method": "create_record",
+          "params": {
+            "user_id": 1,
+            "category_id": 1,
+            "amount": 100.0
+          },
+          "id": 1
+        },
+        {
+          "jsonrpc": "2.0",
+          "method": "create_record",
+          "params": {
+            "user_id": 1,
+            "category_id": 1,
+            "amount": 45.5,
+            "currency_code": "USD"
+          },
+          "id": 2
+        }
+      ]
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

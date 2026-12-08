@@ -1,0 +1,23 @@
+info:
+  name: Create Personal Category
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{expenseBaseUrl}}/category"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Food"
+      }
+  auth:
+    type: bearer
+    token: "{{token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

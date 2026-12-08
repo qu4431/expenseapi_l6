@@ -1,7 +1,6 @@
 opencollection: 1.0.0
-
 info:
-  name: expenseapi
+  name: expenseapi-microservices
 bundled: false
 extensions:
   bruno:
