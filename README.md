@@ -1,6 +1,17 @@
 ## Expense Tracker RESTful API
 
-Персистентний RESTful API для системи обліку витрат із безсесійною JWT-аутентифікацією, хешуванням паролів за стандартом **Argon2**, рольовою моделлю контролю доступу (**RBAC**), збереженням даних у **PostgreSQL 16** через **Spring Data JPA**, міграціями **Flyway**, DTO-валідацією, автотестами у **GitHub Actions CI** та колекцією запитів у форматі **Bruno OpenCollection**.
+Мікросервісна система обліку витрат на базі **Spring Boot**, побудована за патерном **Database-per-Service** із міжсервісною взаємодією через **gRPC** (`:proto`), безсесійною **JWT**-аутентифікацією, хешуванням паролів за стандартом **Argon2**, рольовою моделлю контролю доступу (**RBAC**), збереженням даних у **PostgreSQL 16** через **Spring Data JPA**, міграціями **Flyway**, DTO-валідацією, автотестами у **GitHub Actions CI** та колекцією запитів у форматі **Bruno OpenCollection**.
+
+---
+
+### Архітектура проєкту
+
+Проєкт організовано як багатомодульну збірку Gradle:
+
+- **`user-service`** (`HTTP :8080`, `gRPC :50051`) — реєстрація та аутентифікація користувачів (JWT + Argon2), керування профілями, ролями та валютами; виступає gRPC-сервером для перевірки користувачів і їхніх налаштувань валют.
+- **`expense-service`** (`HTTP :8081`) — керування категоріями та записами витрат; взаємодіє з `user-service` через gRPC-клієнт для валідації користувачів та отримання валюти за замовчуванням.
+- **`proto`** — спільний модуль із `.proto`-контрактами та згенерованими gRPC/Protobuf-класами.
+- **`user-db` та `expense-db`** — ізольовані екземпляри **PostgreSQL 16** для кожного мікросервісу з незалежними міграціями **Flyway**.
 
 ---
 
@@ -17,39 +28,52 @@
 Клонуйте репозиторій та перейдіть у директорію проєкту:
 
 ```sh
-git clone [https://github.com/qu4431/expenseapi.git](https://github.com/qu4431/expenseapi_l4.git)
-cd expenseapi_l4
+git clone https://github.com/qu4431/expenseapi_l5.git
+cd expenseapi_l5
 ```
 
-Підніміть контейнер із PostgreSQL за допомогою Docker Compose:
+Зберіть образи та запустіть обидва мікросервіси разом із базами даних PostgreSQL:
 
 ```sh
-docker compose up -d
+docker compose up --build -d
 ```
 
-Запустіть застосунок:
+Після запуску сервіси будуть доступні за адресами:
+- **`user-service` (REST API):** `http://localhost:8080`
+- **`user-service` (gRPC):** `localhost:50051`
+- **`expense-service` (REST API):** `http://localhost:8081`
+
+#### Варіант 2. Локальний запуск для розробки
+
+Підніміть лише контейнери баз даних:
+
+```sh
+docker compose up -d user-db expense-db
+```
+
+Запустіть обидва мікросервіси в окремих терміналах:
 
 *Linux / macOS*:
 ```sh
-./gradlew bootRun
+./gradlew :user-service:bootRun
+./gradlew :expense-service:bootRun
 ```
 
 *Windows*:
 ```sh
-gradlew.bat bootRun
+gradlew.bat :user-service:bootRun
+gradlew.bat :expense-service:bootRun
 ```
 
-Або запустіть головний клас `ExpenseApplication.java` безпосередньо з IDE.
-
-Після успішного запуску сервер буде доступний за адресою: `http://localhost:8080`.
+Або запустіть головні класи `UserServiceApplication` та `ExpenseServiceApplication` безпосередньо з IDE.
 
 ---
 
 ### Аутентифікація та рольова модель (RBAC)
 
-1. Після реєстрації (`POST /register`) пароль зберігається у базі даних у вигляді криптографічного хешу **Argon2**, а користувачеві автоматично призначається роль `user`.
-2. Після входу (`POST /login`) сервер повертає JWT Access Token із зашифрованими у Claims ідентифікатором користувача та роллю.
-3. Для доступу до захищених ендпоінтів необхідно передавати токен у заголовку:
+1. Після реєстрації (`POST /register` на `user-service`) пароль зберігається у базі даних у вигляді криптографічного хешу **Argon2**, а користувачеві автоматично призначається роль `user`.
+2. Після входу (`POST /login` на `user-service`) сервер повертає JWT Access Token із зашифрованими у Claims ідентифікатором користувача та роллю.
+3. Обидва сервіси (`user-service` та `expense-service`) валідують JWT самостійно. Для доступу до захищених ендпоінтів передавайте токен у заголовку:
    ```http
    Authorization: Bearer <access_token>
    ```
@@ -67,65 +91,69 @@ gradlew.bat bootRun
 
 ### Основні можливості та ендпоінти
 
-API дотримується стандартної семантики HTTP-статус-кодів (`200 OK`, `201 Created`, `204 No Content`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `503 Service Unavailable`). Усі JSON-поля серіалізуються у форматі `snake_case`.
+Обидва сервіси дотримуються стандартної семантики HTTP-статус-кодів (`200 OK`, `201 Created`, `204 No Content`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `503 Service Unavailable`). Усі JSON-поля серіалізуються у форматі `snake_case`.
 
-#### Аутентифікація та стан сервісу (публічні)
+#### User Service (`http://localhost:8080`)
 
+**Аутентифікація та стан сервісу (публічні):**
 - `POST /register` — реєстрація користувача (`{"username": "roman", "password": "StrongPassword123", "default_currency_id": 1}`).
 - `POST /login` — аутентифікація та отримання JWT (`{"username": "roman", "password": "StrongPassword123"}`).
 - `GET /healthz/live` — перевірка життєздатності сервісу (`status: "alive"` та поточний `timestamp`).
-- `GET /healthz/ready` — перевірка готовності сервісу та з'єднання з PostgreSQL (`status: "ready"`).
+- `GET /healthz/ready` — перевірка готовності сервісу та з'єднання з `user-db` (`status: "ready"`).
 
-#### Валюти (`Currency`)
-
+**Валюти (`Currency`):**
 - `GET /currency` — отримати список усіх доступних валют (доступно всім авторизованим ролям).
 - `POST /currency` — створити нову валюту (`{"code": "PLN", "rate": 10.25}`) *(тільки `admin`)*.
 - `DELETE /currency/{currency_id}` — видалити валюту за ID *(тільки `admin`)*.
 
-#### Користувачі (`User`)
-
+**Користувачі (`User`):**
 - `GET /users` — отримати список усіх користувачів *(доступно `auditor` та `admin`)*.
 - `GET /user/{user_id}` — отримати профіль користувача (`user` — тільки свій; `auditor` та `admin` — будь-який).
 - `PATCH /user/{user_id}/role` — змінити роль користувача (`{"role": "auditor"}`) *(тільки `admin`)*.
 - `DELETE /user/{user_id}` — видалити користувача за ID *(тільки `admin`)*.
 
-#### Категорії витрат (`Category`)
+#### Expense Service (`http://localhost:8081`)
 
+**Стан сервісу (публічні):**
+- `GET /healthz/live` — перевірка життєздатності сервісу (`status: "alive"` та поточний `timestamp`).
+- `GET /healthz/ready` — перевірка готовності сервісу та з'єднання з `expense-db` (`status: "ready"`).
+
+**Категорії витрат (`Category`):**
 - `GET /category` — отримати доступні категорії (`user` бачить глобальні та власні; `auditor` і `admin` — усі).
 - `POST /category` — створити персональну категорію поточного користувача (`{"name": "Transport"}`).
 - `POST /category/global` — створити глобальну категорію (`{"name": "Food"}`) *(тільки `admin`)*.
 - `DELETE /category/{category_id}` — видалити категорію за ID (`user` — лише власну; `admin` — будь-яку).
 
-#### Записи витрат (`Record`)
-
-- `POST /record` — створити новий запис витрати:
+**Записи витрат (`Record`):**
+- `POST /record` — створити новий запис витрати (валюта користувача за замовчуванням підтягується з `user-service` через gRPC):
     - із валютою користувача за замовчуванням: `{"category_id": 1, "amount": 150.50}`;
-    - із явним зазначенням валюти: `{"category_id": 1, "amount": 25.00, "currency_code": "USD"}`.
-    - Поле `created_at` (ISO-8601) підставляється автоматично, якщо не передане клієнтом.
+    - із явним зазначенням валюти: `{"category_id": 1, "amount": 25.00, "currency_code": "USD"}`;
+    - поле `created_at` (ISO-8601) підставляється автоматично, якщо не передане клієнтом.
 - `GET /record/{record_id}` — отримати запис витрати за ID.
 - `DELETE /record/{record_id}` — видалити запис витрати за ID (`user` — тільки власний; `admin` — будь-який).
 - `GET /record` — фільтрація записів за query-параметрами:
     - `GET /record?user_id=1` — фільтрація за користувачем;
     - `GET /record?category_id=1` — фільтрація за категорією;
     - `GET /record?user_id=1&category_id=1` — комбінована фільтрація;
-    - Запит без жодного query-параметра повертає статус `400 Bad Request` з описовим JSON-повідомленням про помилку.
+    - запит без жодного query-параметра повертає статус `400 Bad Request` з описовим JSON-повідомленням про помилку.
 
 ---
 
 ### Автоматизоване тестування та CI
 
-Проєкт містить інтеграційні тести (`AuthAndRbacIntegrationTest`), що перевіряють:
-- роботу health-ендпоінтів `/healthz/live` та `/healthz/ready`;
+Проєкт містить інтеграційні тести, що перевіряють:
+- роботу health-ендпоінтів `/healthz/live` та `/healthz/ready` в обох сервісах;
 - реєстрацію з хешуванням паролів за допомогою **Argon2** та генерацію **JWT** при вході;
+- міжсервісну взаємодію через **gRPC** між `expense-service` та `user-service`;
 - повернення `401 Unauthorized` без токена та розмежування прав доступу (`403 Forbidden` / `404 Not Found`) для ролей `user`, `auditor` і `admin`.
 
-Запуск тестів локально (за умови запущеного контейнера PostgreSQL):
+Запуск тестів локально (за умови запущених контейнерів `user-db` та `expense-db`):
 
 ```sh
 ./gradlew test
 ```
 
-У репозиторії налаштовано **GitHub Actions** pipeline (`.github/workflows/ci.yml`), який при кожному `push` та `pull_request` автоматично піднімає сервісний контейнер **PostgreSQL 16**, застосовує міграції **Flyway** та запускає набір тестів `./gradlew test`.
+У репозиторії налаштовано **GitHub Actions** pipeline (`.github/workflows/ci.yml`), який при кожному `push` та `pull_request` автоматично піднімає бази даних **PostgreSQL 16**, застосовує міграції **Flyway** та запускає набір тестів `./gradlew test`.
 
 ---
 
